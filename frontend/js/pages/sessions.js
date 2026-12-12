@@ -48,7 +48,11 @@
   function start() {
     bind();
     setTimeout(async () => {
-      try { await OS.boot(title); await refresh(); }
+      try {
+        await OS.boot(title);
+        await refresh();
+        if (window.OSGuard) OSGuard.mount("sessions", () => refresh().catch((err) => OS.flash(err, true)));
+      }
       catch (err) { OS.flash(err, true); }
     }, 40);
   }

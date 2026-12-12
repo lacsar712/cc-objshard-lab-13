@@ -31,11 +31,18 @@ def snapshot(ref: str = "") -> dict[str, Any]:
             detail += " · 引用=" + ref
         checks.append({"title": key, "ok": ok, "detail": detail})
     from services.rules import rules_bundle
+    from services import outbound_guard
+
+    try:
+        rollback_guard = outbound_guard.state_for_ref(ref) if ref else outbound_guard.guard_board()
+    except Exception as exc:  # 门闩异常不应拖垮联读主快照
+        rollback_guard = {"error": str(exc)}
 
     return {
         "ref": ref,
         "pages": out,
         "rules": rules_bundle(),
+        "rollback_guard": rollback_guard,
         "readiness": {"summary_zh": "分片完整性链齐套概览", "checks": checks},
     }
 
@@ -109,6 +116,31 @@ def triage() -> dict[str, Any]:
         if bad:
             items.append({"kind": "链上异常", "ref": title, "text": f"有{bad}条异常状态"})
     items.extend(_review_sessions())
+    # objshard-13：票据门闩对账结论进入全站阻断队列，三个页面同源提示。
+    try:
+        from services import outbound_guard
+
+        report = outbound_guard.reconcile()
+        for violation in report.get("violations", []):
+            items.append(
+                {
+                    "kind": "票据门闩冲突",
+                    "ref": violation.get("ticket") or violation.get("session_no") or violation.get("object_key") or "",
+                    "text": str(violation.get("text") or ""),
+                }
+            )
+        for obj in report.get("objects", []):
+            if obj.get("ticket_valid"):
+                items.append(
+                    {
+                        "kind": "已出站禁止回退",
+                        "ref": obj.get("ticket") or obj.get("session_no") or "",
+                        "text": f"{obj.get('object_key') or obj.get('session_no')} 持有效出站票，"
+                                f"落盘队列退回与会话卡片试写入口均已拦截收口（票态：{obj.get('ticket_state')}）",
+                    }
+                )
+    except Exception:
+        pass
     from services.rules import all_rule_entries
 
     for entry in all_rule_entries():

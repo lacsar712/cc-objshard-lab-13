@@ -38,6 +38,13 @@ def create_item(payload: dict[str, Any], actor: str) -> dict[str, Any]:
                 data[key] = float(data[key])
             except (TypeError, ValueError) as exc:
                 raise ValueError(f"{key}须为数字") from exc
+    # objshard-13：禁止借“新建试分片会话”把试分片标记与有效出站票并写到同一对象键。
+    if str(data.get("status") or "") == "试分片":
+        from services import outbound_guard
+
+        outbound_guard.assert_rollback_allowed(
+            object_key=str(data.get("object_key") or ""), source="sessions-create"
+        )
     data["created_at"] = now_iso()
     data["updated_at"] = now_iso()
     data["actor"] = actor or "system"
@@ -65,6 +72,13 @@ def update_status(item_id: int, status: str, actor: str) -> dict[str, Any]:
     old = get_item(item_id)
     if not old:
         raise ValueError("记录不存在")
+    # objshard-13：退回试分片是逆向回退，有效出站票存续期内一律门闩拦下。
+    if str(status) == "试分片":
+        from services import outbound_guard
+
+        outbound_guard.assert_rollback_allowed(
+            session_no=str(old.get("session_no") or ""), source="sessions-status"
+        )
     with connect() as conn:
         conn.execute(
             "UPDATE shard_session SET status=?, updated_at=? WHERE id=?",

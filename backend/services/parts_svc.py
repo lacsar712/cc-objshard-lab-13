@@ -38,6 +38,13 @@ def create_item(payload: dict[str, Any], actor: str) -> dict[str, Any]:
                 data[key] = float(data[key])
             except (TypeError, ValueError) as exc:
                 raise ValueError(f"{key}须为数字") from exc
+    # objshard-13：落盘边直接写“试分片”同样受票据门闩约束。
+    if str(data.get("status") or "") == "试分片":
+        from services import outbound_guard
+
+        outbound_guard.assert_rollback_allowed(
+            session_no=str(data.get("session_no") or ""), source="parts-create"
+        )
     data["created_at"] = now_iso()
     data["updated_at"] = now_iso()
     data["actor"] = actor or "system"
@@ -65,6 +72,13 @@ def update_status(item_id: int, status: str, actor: str) -> dict[str, Any]:
     old = get_item(item_id)
     if not old:
         raise ValueError("记录不存在")
+    # objshard-13：分片落盘队列把对象退回试分片，必须过同一张有效票门闩。
+    if str(status) == "试分片":
+        from services import outbound_guard
+
+        outbound_guard.assert_rollback_allowed(
+            session_no=str(old.get("session_no") or ""), source="parts-status"
+        )
     with connect() as conn:
         conn.execute(
             "UPDATE shard_part SET status=?, updated_at=? WHERE id=?",

@@ -38,6 +38,14 @@ def create_item(payload: dict[str, Any], actor: str) -> dict[str, Any]:
                 data[key] = float(data[key])
             except (TypeError, ValueError) as exc:
                 raise ValueError(f"{key}须为数字") from exc
+    # objshard-13：在出站签发口直接登记“试分片”标记，若同票仍有效同样全盘拦下，
+    # 杜绝有效票标记与试分片标记借新建主行并写。
+    if str(data.get("status") or "") == "试分片":
+        from services import outbound_guard
+
+        outbound_guard.assert_rollback_allowed(
+            ticket=str(data.get("ticket") or ""), ref=str(data.get("sign_no") or ""), source="releases-create"
+        )
     data["created_at"] = now_iso()
     data["updated_at"] = now_iso()
     data["actor"] = actor or "system"
@@ -65,6 +73,19 @@ def update_status(item_id: int, status: str, actor: str) -> dict[str, Any]:
     old = get_item(item_id)
     if not old:
         raise ValueError("记录不存在")
+    # objshard-13：出站签发详情的状态口把票据主行改成“试分片”，属于朝试分片方向
+    # 的逆向回退；有效票存续期内与另外两个切面同一口径硬拦（409）。
+    if str(status) == "试分片":
+        from services import outbound_guard
+
+        outbound_guard.assert_rollback_allowed(
+            ticket=str(old.get("ticket") or ""), ref=str(old.get("sign_no") or ""), source="releases-status"
+        )
+    # objshard-13：状态口的“已签发/已作废/已注销/已过期”必须同步票据主行的
+    # 票态与有效期字段，保证三个页面读到同一种状态。
+    from services import outbound_guard
+
+    outbound_guard.sync_ticket_from_status(item_id, status, actor)
     with connect() as conn:
         conn.execute(
             "UPDATE outbound_sign SET status=?, updated_at=? WHERE id=?",

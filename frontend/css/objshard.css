@@ -120,3 +120,82 @@ th, td { border-bottom: 1px solid var(--line); padding: 8px; text-align: left; f
   .os-top { justify-content: flex-start; }
   .os-top button { margin-left: 0; }
 }
+
+/* ===== objshard-13 · 出站票据门闩三切面 ===== */
+.guard-card { border-color: #a5b4fc; }
+.guard-banner {
+  border-radius: 12px;
+  padding: 10px 12px;
+  margin: 10px 0;
+  font-size: .9rem;
+  line-height: 1.55;
+  border: 1px solid transparent;
+}
+.guard-banner.locked { background: #fff1f2; color: #9f1239; border-color: #fda4af; font-weight: 600; }
+.guard-banner.open { background: #ecfdf5; color: #166534; border-color: #86efac; }
+.guard-reconcile { font-size: .84rem; margin: 6px 0 10px; line-height: 1.8; }
+.guard-list { display: flex; flex-direction: column; gap: 12px; margin-top: 8px; }
+.guard-item {
+  border: 1px solid var(--line);
+  border-left-width: 5px;
+  border-radius: 14px;
+  padding: 12px 14px;
+  background: #fbfbff;
+}
+.guard-item.is-locked { border-left-color: #e11d48; background: #fff7f8; }
+.guard-item.is-open { border-left-color: #16a34a; background: #f7fef9; }
+.guard-item-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.guard-item-head h3 { margin: 0; font-size: 1.02rem; color: var(--indigo-d); }
+.guard-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 4px 16px;
+  margin: 8px 0;
+}
+.guard-grid dt { font-size: .78rem; color: #6366f1; }
+.guard-grid dd { margin: 0 0 4px; font-size: .88rem; word-break: break-all; }
+.guard-grid code, .guard-queue-meta code, .trial-entry code {
+  background: #eef2ff; border-radius: 6px; padding: 1px 6px;
+  font-family: ui-monospace, Consolas, monospace; font-size: .82em; color: var(--indigo-d);
+}
+.guard-queue-meta { display: flex; gap: 14px; flex-wrap: wrap; font-size: .86rem; margin: 6px 0; }
+.guard-notice { margin: 8px 0; padding: 8px 10px; border-radius: 10px; font-size: .86rem; line-height: 1.55; }
+.guard-notice.is-locked { background: #ffe4e6; color: #881337; border: 1px solid #fecdd3; }
+.guard-notice.is-open { background: #dcfce7; color: #14532d; border: 1px solid #bbf7d0; }
+.guard-violations { margin: 6px 0; padding-left: 18px; color: var(--danger); font-size: .84rem; }
+.guard-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 8px; }
+.guard-btn {
+  cursor: pointer;
+  border-radius: 10px;
+  border: 1px solid var(--indigo);
+  background: var(--indigo);
+  color: #eef2ff;
+  padding: 7px 14px;
+  font-size: .86rem;
+}
+.guard-btn:hover:not(:disabled) { background: var(--indigo-d); border-color: var(--indigo-d); }
+.guard-btn:disabled { cursor: not-allowed; opacity: .55; background: #e2e8f0; border-color: #cbd5e1; color: #475569; }
+.guard-btn-back.is-locked:not(:disabled) { background: #9f1239; border-color: #9f1239; }
+.guard-btn-void { background: #b91c1c; border-color: #b91c1c; }
+.guard-btn-void:hover:not(:disabled) { background: #7f1d1d; border-color: #7f1d1d; }
+.guard-btn-issue { background: #0f766e; border-color: #0f766e; }
+.guard-btn-issue:hover:not(:disabled) { background: #134e4a; border-color: #134e4a; }
+.guard-btn-trial { background: #7c3aed; border-color: #7c3aed; }
+.guard-btn-trial:hover:not(:disabled) { background: #5b21b6; border-color: #5b21b6; }
+.guard-hint, .guard-foot-note { font-size: .82rem; margin: 8px 0 0; }
+.guard-strategy { margin-top: 14px; padding-top: 10px; border-top: 1px dashed var(--line); }
+.guard-strategy h3 { margin: 0 0 8px; font-size: .96rem; color: var(--indigo-d); }
+.guard-strategy-label { flex-direction: row; align-items: center; gap: 8px; font-size: .88rem; }
+.guard-ledger { max-height: 260px; overflow: auto; background: #f8fafc; border: 1px solid var(--line); border-radius: 10px; padding: 10px; }
+.trial-entry { border-radius: 12px; padding: 10px 12px; margin: 8px 0; border: 1px dashed; }
+.trial-entry.open { border-color: #16a34a; background: #f0fdf4; }
+.trial-entry.locked { border-color: #e11d48; background: #fff1f2; }
+.trial-entry-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; font-size: .92rem; }
+.trial-input-row { align-items: stretch; }
+.trial-hex-label { flex: 1 1 320px; }
+.trial-hex-label textarea { width: 100%; font-family: ui-monospace, Consolas, monospace; font-size: .84rem; }
+.trial-part-label { flex: 0 0 90px; }
+.trial-part-label input { width: 100%; }
+.trial-entry.locked textarea, .trial-entry.locked input { background: #f1f5f9; color: #64748b; }
+.trial-locked-note { color: #9f1239; font-size: .84rem; margin: 8px 0 0; font-weight: 600; }
+.trial-out { margin: 8px 0 0; max-height: 180px; overflow: auto; }

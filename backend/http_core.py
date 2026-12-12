@@ -19,6 +19,9 @@ FRONTEND = Path(os.environ.get("LAB_FRONTEND") or str(Path(__file__).resolve().p
 def boot() -> None:
     ensure_users()
     ensure_db()
+    from db import migrate
+
+    migrate()
     seed_data()
 
 
@@ -130,6 +133,96 @@ def handle(method: str, path: str, body: dict | None, cookies: dict, headers: di
             return _finish(json_bytes({"error": "未登录"}, 401))
         return _finish(json_bytes(gate.run_probe(body or {})))
 
+    # ---- objshard-13：出站票据门闩（三切面共用单一判定） ----
+    rollback_paths = {
+        "/api/rollback/state", "/api/rollback/states", "/api/rollback/board",
+        "/api/rollback/reconcile", "/api/rollback/records", "/api/rollback/trials",
+        "/api/rollback/strategy",
+    }
+    rollback_post_paths = {
+        "/api/rollback/back", "/api/rollback/back-to-trial", "/api/rollback/return-trial",
+        "/api/rollback/void", "/api/rollback/void-ticket",
+        "/api/rollback/issue", "/api/rollback/issue-ticket",
+        "/api/rollback/trial-write", "/api/sessions/trial-write", "/api/parts/trial-write",
+        "/api/shard/rollback", "/api/rollback/strategy",
+    }
+    if path in rollback_paths or path in rollback_post_paths:
+        try:
+            require_login(req)
+        except PermissionError:
+            return _finish(json_bytes({"error": "未登录"}, 401))
+        from services import outbound_guard as og
+
+        def _guard_fail(exc: Exception):
+            if isinstance(exc, og.GuardError):
+                payload = {"error": str(exc), "code": exc.code}
+                if getattr(exc, "state", None) is not None:
+                    payload["state"] = exc.state
+                return _finish(json_bytes(payload, exc.http_status))
+            return _finish(json_bytes({"error": str(exc)}, 400))
+
+        if method == "GET" and path in rollback_paths:
+            try:
+                if path == "/api/rollback/state":
+                    return _finish(json_bytes({"state": og.state_for_ref(req.query.get("ref") or "")}))
+                if path == "/api/rollback/states":
+                    return _finish(json_bytes({"items": og.all_states()}))
+                if path == "/api/rollback/board":
+                    return _finish(json_bytes(og.guard_board()))
+                if path == "/api/rollback/reconcile":
+                    return _finish(json_bytes(og.reconcile()))
+                if path == "/api/rollback/records":
+                    return _finish(json_bytes({"items": og.list_records(int(req.query.get("limit") or 100))}))
+                if path == "/api/rollback/trials":
+                    return _finish(json_bytes({"items": og.list_trial_records(int(req.query.get("limit") or 100))}))
+                if path == "/api/rollback/strategy":
+                    return _finish(json_bytes(og.get_strategy()))
+            except Exception as exc:  # noqa: BLE001
+                return _guard_fail(exc)
+        if method == "POST" and path in rollback_post_paths:
+            try:
+                user = require_write(req)
+            except PermissionError as exc:
+                return _finish(json_bytes({"error": str(exc)}, 403))
+            payload = body or {}
+            actor = str(user.get("username") or "system")
+            try:
+                ref = payload.get("ref") or payload.get("session_no") or payload.get("object_key") or payload.get("ticket")
+                if path in {"/api/rollback/back", "/api/rollback/back-to-trial", "/api/rollback/return-trial", "/api/shard/rollback"}:
+                    source = str(payload.get("source") or ("releases" if path == "/api/shard/rollback" else "api"))
+                    result = og.back_to_trial(
+                        ref,
+                        ticket=payload.get("ticket"),
+                        sign_id=payload.get("sign_id"),
+                        session_no=payload.get("session_no"),
+                        object_key=payload.get("object_key"),
+                        source=source,
+                        actor=actor,
+                        reason=str(payload.get("reason") or ""),
+                        strategy=payload.get("strategy"),
+                    )
+                elif path in {"/api/rollback/void", "/api/rollback/void-ticket"}:
+                    result = og.void_ticket(
+                        ref, ticket=payload.get("ticket"), sign_id=payload.get("sign_id"),
+                        actor=actor, reason=str(payload.get("reason") or "正式作废注销"),
+                    )
+                elif path in {"/api/rollback/issue", "/api/rollback/issue-ticket"}:
+                    result = og.issue_ticket(
+                        ref, ticket=payload.get("ticket"), sign_id=payload.get("sign_id"), actor=actor,
+                        ttl_seconds=payload.get("ttl_seconds"), valid_days=payload.get("valid_days"),
+                        expires_at=payload.get("expires_at"),
+                    )
+                elif path == "/api/rollback/strategy":
+                    result = og.set_strategy(str(payload.get("strategy") or payload.get("mode") or ""), actor)
+                else:
+                    result = og.trial_write(
+                        ref, str(payload.get("hex") or payload.get("hex_text") or ""),
+                        part_number=payload.get("part_number"), actor=actor, note=str(payload.get("note") or ""),
+                    )
+                return _finish(json_bytes(result))
+            except Exception as exc:  # noqa: BLE001
+                return _guard_fail(exc)
+
     if path.startswith("/api/shard/") and method == "POST":
         try:
             require_login(req)
@@ -213,8 +306,17 @@ def handle(method: str, path: str, body: dict | None, cookies: dict, headers: di
             svc = import_module(f"services.{modname}")
             try:
                 item = svc.create_item(body or {}, user["username"])
-            except ValueError as exc:
-                return _finish(json_bytes({"error": str(exc)}, 400))
+            except Exception as exc:  # noqa: BLE001
+                from services import outbound_guard as og
+
+                if isinstance(exc, og.GuardError):
+                    payload = {"error": str(exc), "code": exc.code}
+                    if getattr(exc, "state", None) is not None:
+                        payload["state"] = exc.state
+                    return _finish(json_bytes(payload, exc.http_status))
+                if isinstance(exc, ValueError):
+                    return _finish(json_bytes({"error": str(exc)}, 400))
+                raise
             return _finish(json_bytes({"item": item}))
         if path.startswith(base + "/") and path.endswith("/status") and method == "POST":
             try:
@@ -229,8 +331,17 @@ def handle(method: str, path: str, body: dict | None, cookies: dict, headers: di
             svc = import_module(f"services.{modname}")
             try:
                 item = svc.update_status(item_id, str((body or {}).get("status") or ""), user["username"])
-            except ValueError as exc:
-                return _finish(json_bytes({"error": str(exc)}, 400))
+            except Exception as exc:  # noqa: BLE001
+                from services import outbound_guard as og
+
+                if isinstance(exc, og.GuardError):
+                    payload = {"error": str(exc), "code": exc.code}
+                    if getattr(exc, "state", None) is not None:
+                        payload["state"] = exc.state
+                    return _finish(json_bytes(payload, exc.http_status))
+                if isinstance(exc, ValueError):
+                    return _finish(json_bytes({"error": str(exc)}, 400))
+                raise
             return _finish(json_bytes({"item": item}))
 
     return 404, "未找到".encode("utf-8"), "text/plain; charset=utf-8", None, None, None

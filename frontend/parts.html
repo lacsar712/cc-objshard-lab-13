@@ -27,6 +27,16 @@
       <div class="card-head"><h2>在册数据</h2><button type="button" id="btn-refresh">刷新</button></div>
       <div id="data-table"></div>
     </section>
+    <section class="card guard-card" id="guard-parts-card">
+      <div class="card-head">
+        <h2>分片落盘队列 · 回退门闩</h2>
+        <button type="button" id="guard-refresh">刷新门闩</button>
+      </div>
+      <div id="guard-banner" class="guard-banner">加载门闩状态…</div>
+      <div id="guard-reconcile" class="guard-reconcile muted"></div>
+      <div id="guard-queue-list" class="guard-list">加载中…</div>
+      <p class="guard-foot-note muted">规则：出站票未作废前，队列的“退回试分片”按钮一律禁用，服务端对任何回退请求硬拦截且不写成功记录；票据在出站签发详情正式作废注销后，本队列才放开回退。</p>
+    </section>
     <section class="card">
       <h2>本页写入</h2>
       <form id="action-form" class="grid-form" data-write-only>
@@ -34,7 +44,7 @@
         <label>会话号<input name="session_no" type="text" required /></label>
         <label>落盘字节<input name="byte_len" type="number" step="any" required /></label>
         <label>分片摘要<input name="body_md5" type="text" required /></label>
-        <label>状态<select name="status"><option value="草稿">草稿</option><option value="进行中">进行中</option><option value="待核">待核</option><option value="已核对">已核对</option><option value="待合并">待合并</option><option value="已合并">已合并</option><option value="已过期">已过期</option><option value="已中止">已中止</option><option value="缺口">缺口</option><option value="摘要不符">摘要不符</option><option value="尺寸越界">尺寸越界</option><option value="已完成">已完成</option><option value="已签发">已签发</option><option value="待出站">待出站</option><option value="策略生效">策略生效</option><option value="观察中">观察中</option></select></label>
+        <label>状态<select name="status"><option value="草稿">草稿</option><option value="进行中">进行中</option><option value="待核">待核</option><option value="已核对">已核对</option><option value="待合并">待合并</option><option value="已合并">已合并</option><option value="已过期">已过期</option><option value="已中止">已中止</option><option value="缺口">缺口</option><option value="摘要不符">摘要不符</option><option value="尺寸越界">尺寸越界</option><option value="已完成">已完成</option><option value="已签发">已签发</option><option value="待出站">待出站</option><option value="策略生效">策略生效</option><option value="观察中">观察中</option><option value="试分片">试分片（回退标记）</option></select></label>
         <label>备注<input name="note" /></label>
         <button type="submit">提交写入</button>
       </form>
@@ -74,6 +84,7 @@
     </section>
   </div>
   <script src="/static/js/common.js"></script>
+  <script src="/static/js/guard.js"></script>
   <script src="/static/js/pages/parts.js"></script>
 </body>
 </html>

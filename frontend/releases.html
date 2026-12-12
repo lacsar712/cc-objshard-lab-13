@@ -27,6 +27,28 @@
       <div class="card-head"><h2>在册数据</h2><button type="button" id="btn-refresh">刷新</button></div>
       <div id="data-table"></div>
     </section>
+    <section class="card guard-card" id="guard-releases-card">
+      <div class="card-head">
+        <h2>出站签发详情 · 票据门闩</h2>
+        <button type="button" id="guard-refresh">刷新门闩</button>
+      </div>
+      <div id="guard-banner" class="guard-banner">加载门闩状态…</div>
+      <div id="guard-reconcile" class="guard-reconcile muted"></div>
+      <div id="guard-release-list" class="guard-list">加载中…</div>
+      <div class="guard-strategy" data-write-only>
+        <h3>状态回退策略 · 热修切换</h3>
+        <div class="row">
+          <label class="guard-strategy-label">策略
+            <select id="guard-strategy-select"></select>
+          </label>
+          <button type="button" id="guard-strategy-apply" class="guard-btn">热修切换策略</button>
+          <span id="guard-strategy-current" class="muted"></span>
+        </div>
+        <p class="muted">说明：无论切换到哪套回退策略，有效出站票下的试分片回退与字节流试写都由服务端硬门闩零放行；策略热修压测期间同样如此。</p>
+      </div>
+      <h3>回退台账（拦截 / 成功）</h3>
+      <pre id="guard-records" class="mono guard-ledger">加载中…</pre>
+    </section>
     <section class="card">
       <h2>本页写入</h2>
       <form id="action-form" class="grid-form" data-write-only>
@@ -34,7 +56,7 @@
         <label>合并号<input name="merge_no" type="text" required /></label>
         <label>签发人<input name="signer" type="text" required /></label>
         <label>出站票<input name="ticket" type="text" required /></label>
-        <label>状态<select name="status"><option value="草稿">草稿</option><option value="进行中">进行中</option><option value="待核">待核</option><option value="已核对">已核对</option><option value="待合并">待合并</option><option value="已合并">已合并</option><option value="已过期">已过期</option><option value="已中止">已中止</option><option value="缺口">缺口</option><option value="摘要不符">摘要不符</option><option value="尺寸越界">尺寸越界</option><option value="已完成">已完成</option><option value="已签发">已签发</option><option value="待出站">待出站</option><option value="策略生效">策略生效</option><option value="观察中">观察中</option></select></label>
+        <label>状态<select name="status"><option value="草稿">草稿</option><option value="进行中">进行中</option><option value="待核">待核</option><option value="已核对">已核对</option><option value="待合并">待合并</option><option value="已合并">已合并</option><option value="已过期">已过期</option><option value="已中止">已中止</option><option value="缺口">缺口</option><option value="摘要不符">摘要不符</option><option value="尺寸越界">尺寸越界</option><option value="已完成">已完成</option><option value="已签发">已签发（票据有效）</option><option value="待出站">待出站</option><option value="策略生效">策略生效</option><option value="观察中">观察中</option><option value="试分片">试分片（回退标记）</option><option value="已作废">已作废（票据注销）</option><option value="已注销">已注销（票据注销）</option></select></label>
         <label>备注<input name="note" /></label>
         <button type="submit">提交写入</button>
       </form>
@@ -63,6 +85,7 @@
     </section>
   </div>
   <script src="/static/js/common.js"></script>
+  <script src="/static/js/guard.js"></script>
   <script src="/static/js/pages/releases.js"></script>
 </body>
 </html>
